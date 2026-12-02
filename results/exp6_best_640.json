@@ -1,0 +1,96 @@
+{
+  "name": "exp6_best_640",
+  "protocol": 2,
+  "seed": 0,
+  "config": {
+    "note": "Thử nghiệm 6: Tổ hợp tập trộn sạch cân bằng (real=4, synth=90), bản sao offline FDA + dán person/car, online mosaic + simple aug và nâng imgsz lên 640 để bắt nhạy vật nhỏ ở xa.",
+    "real": 4,
+    "synth": {
+      "count": 90,
+      "night": 0,
+      "exclude": "experiments/synth_exclude.txt"
+    },
+    "augment": {
+      "fliplr": 0.5,
+      "hsv_h": 0.015,
+      "hsv_s": 0.45,
+      "hsv_v": 0.3,
+      "translate": 0.1,
+      "scale": 0.45,
+      "mosaic": 0.75
+    },
+    "offline": {
+      "copies": 1,
+      "apply_to": "synth",
+      "style": "fda",
+      "paste_car": 2,
+      "paste_person": 2,
+      "jpeg": 12
+    },
+    "iterations": 800,
+    "imgsz": 640,
+    "freeze": 10
+  },
+  "train_images": {
+    "real": 120,
+    "synth": 90,
+    "augmented": 90
+  },
+  "device": "0",
+  "train_seconds": 167,
+  "labels": "240ccd391614",
+  "metrics": {
+    "test_real": {
+      "person": {
+        "support": 25,
+        "tp": 15,
+        "fp": 17,
+        "ap50": 48.9,
+        "recall": 60.0,
+        "precision": 46.9
+      },
+      "car": {
+        "support": 98,
+        "tp": 76,
+        "fp": 11,
+        "ap50": 83.9,
+        "recall": 77.6,
+        "precision": 87.4
+      },
+      "all": {
+        "support": 123,
+        "tp": 91,
+        "fp": 28,
+        "ap50": 66.4,
+        "recall": 74.0,
+        "precision": 76.5
+      }
+    },
+    "test_synth": {
+      "person": {
+        "support": 26,
+        "tp": 26,
+        "fp": 0,
+        "ap50": 100.0,
+        "recall": 100.0,
+        "precision": 100.0
+      },
+      "car": {
+        "support": 22,
+        "tp": 21,
+        "fp": 5,
+        "ap50": 99.2,
+        "recall": 95.5,
+        "precision": 80.8
+      },
+      "all": {
+        "support": 48,
+        "tp": 47,
+        "fp": 5,
+        "ap50": 99.6,
+        "recall": 97.9,
+        "precision": 90.4
+      }
+    }
+  }
+}
