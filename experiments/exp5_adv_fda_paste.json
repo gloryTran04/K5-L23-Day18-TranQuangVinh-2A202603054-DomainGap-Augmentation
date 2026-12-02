@@ -1,0 +1,29 @@
+{
+  "note": "Thử nghiệm 5: Dùng augmentation nâng cao offline trên ảnh synth (đổi màu FDA theo real_train, dán thêm car và person cỡ nhỏ theo phối cảnh, nén JPEG) kết hợp simple aug.",
+  "real": 3,
+  "synth": {
+    "count": 90,
+    "night": 0,
+    "exclude": "experiments/synth_exclude.txt"
+  },
+  "augment": {
+    "fliplr": 0.5,
+    "hsv_h": 0.015,
+    "hsv_s": 0.4,
+    "hsv_v": 0.25,
+    "translate": 0.1,
+    "scale": 0.35
+  },
+  "offline": {
+    "copies": 1,
+    "apply_to": "synth",
+    "style": "fda",
+    "paste_car": 2,
+    "paste_person": 2,
+    "blur": 0.4,
+    "jpeg": 15
+  },
+  "iterations": 600,
+  "imgsz": 480,
+  "freeze": 10
+}

@@ -1,0 +1,29 @@
+{
+  "note": "Thử nghiệm 6: Tổ hợp tập trộn sạch cân bằng (real=4, synth=90), bản sao offline FDA + dán person/car, online mosaic + simple aug và nâng imgsz lên 640 để bắt nhạy vật nhỏ ở xa.",
+  "real": 4,
+  "synth": {
+    "count": 90,
+    "night": 0,
+    "exclude": "experiments/synth_exclude.txt"
+  },
+  "augment": {
+    "fliplr": 0.5,
+    "hsv_h": 0.015,
+    "hsv_s": 0.45,
+    "hsv_v": 0.3,
+    "translate": 0.1,
+    "scale": 0.45,
+    "mosaic": 0.75
+  },
+  "offline": {
+    "copies": 1,
+    "apply_to": "synth",
+    "style": "fda",
+    "paste_car": 2,
+    "paste_person": 2,
+    "jpeg": 12
+  },
+  "iterations": 800,
+  "imgsz": 640,
+  "freeze": 10
+}

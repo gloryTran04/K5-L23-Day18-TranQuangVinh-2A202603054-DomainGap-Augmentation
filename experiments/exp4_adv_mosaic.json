@@ -1,0 +1,22 @@
+{
+  "note": "Thử nghiệm 4: Từ exp3 bật thêm augmentation nâng cao mosaic=0.8 (600 bước bù trừ close_mosaic) để ghép chung bối cảnh thật-giả và tăng mật độ vật thể nhỏ.",
+  "real": 3,
+  "synth": {
+    "count": 90,
+    "night": 0,
+    "exclude": "experiments/synth_exclude.txt"
+  },
+  "augment": {
+    "fliplr": 0.5,
+    "hsv_h": 0.015,
+    "hsv_s": 0.45,
+    "hsv_v": 0.3,
+    "translate": 0.1,
+    "scale": 0.4,
+    "mosaic": 0.8
+  },
+  "offline": {},
+  "iterations": 600,
+  "imgsz": 480,
+  "freeze": 10
+}

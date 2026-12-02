@@ -39,9 +39,10 @@ def histogram_match(source, target):
     return result
 
 
-def fda(source, target, beta=0.01):
-    """Fourier Domain Adaptation: thay biên độ tần số thấp của source bằng của target."""
-    source_freq = np.fft.fft2(source.astype(np.float32), axes=(0, 1))
+def fda(source, target, beta=0.004):
+    """Fourier Domain Adaptation: chuyển thành phần tần số cực thấp (DC + bậc 1) để đồng bộ màu sắc và ánh sáng mà không gây quầng màu."""
+    src_f32 = source.astype(np.float32)
+    source_freq = np.fft.fft2(src_f32, axes=(0, 1))
     target_freq = np.fft.fft2(target.astype(np.float32), axes=(0, 1))
     amplitude = np.fft.fftshift(np.abs(source_freq), axes=(0, 1))
     target_amplitude = np.fft.fftshift(np.abs(target_freq), axes=(0, 1))
@@ -49,9 +50,10 @@ def fda(source, target, beta=0.01):
     size = max(1, int(min(height, width) * beta))
     center_y, center_x = height // 2, width // 2
     window = (slice(center_y - size, center_y + size + 1), slice(center_x - size, center_x + size + 1))
-    amplitude[window] = target_amplitude[window]
+    amplitude[window] = 0.75 * target_amplitude[window] + 0.25 * amplitude[window]
     mixed = np.fft.ifftshift(amplitude, axes=(0, 1)) * np.exp(1j * np.angle(source_freq))
-    return np.clip(np.real(np.fft.ifft2(mixed, axes=(0, 1))), 0, 255).astype(np.uint8)
+    adapted = np.real(np.fft.ifft2(mixed, axes=(0, 1)))
+    return np.clip(0.85 * adapted + 0.15 * src_f32, 0, 255).astype(np.uint8)
 
 
 def transform(image, options, rng):
@@ -81,33 +83,69 @@ def overlap(a, b):
     return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
 
 
+def harmonize_patch(patch, bg_crop):
+    """Cân bằng nhẹ độ sáng của patch simulator theo vùng nền xung quanh để tránh mảng tối phi thực tế."""
+    arr = np.asarray(patch, dtype=np.float32).copy()
+    mask = arr[..., 3] > 128
+    if not mask.any():
+        return patch
+    patch_lum = float(arr[..., :3][mask].mean())
+    bg_lum = float(np.asarray(bg_crop, dtype=np.float32).mean())
+    if patch_lum > 1.0:
+        gain = max(0.75, min(1.65, (0.85 * bg_lum) / patch_lum))
+        arr[..., :3] = np.clip(arr[..., :3] * gain, 0, 255)
+    return Image.fromarray(arr.astype(np.uint8), mode="RGBA")
+
+
+def filter_bright_patches(paths, min_lum=34.0):
+    """Loại bỏ các patch cắt từ cảnh đêm quá tối (đen đặc thiếu chi tiết)."""
+    kept = []
+    for p in paths:
+        arr = np.asarray(Image.open(p).convert("RGBA"))
+        mask = arr[..., 3] > 128
+        if mask.any() and float(arr[..., :3][mask].mean()) >= min_lum:
+            kept.append(p)
+    return kept or list(paths)
+
+
 def paste_objects(image, boxes, bank, options, rng):
     """Dán vật thể đã cắt sẵn (data/objects) ở cỡ nhỏ đến vừa, đặt theo phối cảnh đường.
 
-    Chân trời giả định ở y = 148 trên ảnh 480×300: vật càng cao (càng gần) thì đáy càng thấp.
+    Chân trời giả định ở y = 148 trên ảnh 480×300: vật càng cao (càng gần) thì đáy càng thấp,
+    giới hạn đáy <= 262 để tránh vùng taplo/mũi xe gắn camera và kiểm tra chồng lấn hai chiều.
     """
     new = []
-    plan = (("car", 1, rng.randint(1, max(1, int(options.get("paste_car", 0)))) if options.get("paste_car") else 0, 13, 60, 0.9),
-            ("person", 0, rng.randint(0, int(options.get("paste_person", 0))), 24, 80, 0.55))
+    n_car = rng.randint(1, max(1, int(options.get("paste_car", 0)))) if options.get("paste_car") else 0
+    n_person = rng.randint(1, max(1, int(options.get("paste_person", 0)))) if options.get("paste_person") else 0
+    plan = (("car", 1, n_car, 15, 52, 0.85),
+            ("person", 0, n_person, 24, 60, 0.52))
+    max_bottom = max(180, image.height - 38)
     for name, label, amount, low, high, drop in plan:
+        if not bank.get(name):
+            continue
         for _ in range(amount):
             patch = Image.open(rng.choice(bank[name])).convert("RGBA")
-            height = math.exp(rng.uniform(math.log(low), math.log(high)))
-            width = min(200, max(4, height * patch.width / patch.height))
-            left = rng.uniform(0, image.width - width)
-            bottom = min(image.height - 1, 148 + drop * height + rng.uniform(-4, 10))
-            box = [round(left), round(bottom - height), round(left + width), round(bottom)]
-            size = (box[2] - box[0], box[3] - box[1])
-            if size[0] < 6 or size[0] * size[1] < 144:
-                continue
-            # không che quá 30% vật thể đã có; vật bị che ít hơn vẫn giữ box cũ, cùng quy tắc với CopyPaste của Ultralytics
-            if any(overlap(box, b) > 0.3 * (b[2] - b[0]) * (b[3] - b[1]) for _, b in boxes + new):
-                continue
-            if rng.random() < 0.5:
-                patch = patch.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            new.append((label, box))
-            patch = patch.resize(size, Image.Resampling.LANCZOS)
-            image.paste(patch, box[:2], patch.getchannel("A").filter(ImageFilter.GaussianBlur(0.6)))
+            for _attempt in range(8):
+                height = math.exp(rng.uniform(math.log(low), math.log(high)))
+                width = min(180, max(10, height * patch.width / patch.height))
+                margin = min(12.0, max(0.0, (image.width - width) / 4))
+                left = rng.uniform(margin, max(margin, image.width - width - margin))
+                bottom = min(max_bottom, 148 + drop * height + rng.uniform(-4, 10))
+                box = [round(left), round(bottom - height), round(left + width), round(bottom)]
+                size = (box[2] - box[0], box[3] - box[1])
+                box_area = size[0] * size[1]
+                if size[0] < 10 or size[1] < 12 or box_area < 144 or box[1] < 0:
+                    continue
+                if any(overlap(box, b) > 0.25 * min(box_area, max(1.0, (b[2] - b[0]) * (b[3] - b[1])))
+                       for _, b in boxes + new):
+                    continue
+                if rng.random() < 0.5:
+                    patch = patch.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                resized = patch.resize(size, Image.Resampling.LANCZOS)
+                resized = harmonize_patch(resized, image.crop(box))
+                new.append((label, box))
+                image.paste(resized, box[:2], resized.getchannel("A").filter(ImageFilter.GaussianBlur(0.6)))
+                break
     return image, boxes + new
 
 
@@ -134,7 +172,11 @@ def build_copies(files, root, output, options, seed):
     (output / "labels").mkdir(exist_ok=True)
     # Đổi phong cách mượn màu từ ảnh train thật. Không bao giờ lấy từ tập test.
     references = sorted((root / "data/images/real_train").glob("*.jpg"))
-    bank = {name: sorted((root / "data/objects" / name).glob("*.png")) for name in ("car", "person")}
+    if options.get("paste_car") or options.get("paste_person"):
+        bank = {name: filter_bright_patches(sorted((root / "data/objects" / name).glob("*.png")))
+                for name in ("car", "person")}
+    else:
+        bank = {"car": [], "person": []}
     style = options.get("style")
     paths = []
     for copy in range(int(options.get("copies", 0))):

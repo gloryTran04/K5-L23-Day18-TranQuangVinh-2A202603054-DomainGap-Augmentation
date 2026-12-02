@@ -1,0 +1,10 @@
+{
+  "note": "Thử nghiệm 1: Trộn thô 200 ảnh synthetic chưa lọc với 30 ảnh thật để đo tác động khi dữ liệu mô phỏng chiếm đa số và còn lẫn ảnh đêm, xe buýt chắn hình.",
+  "real": 1,
+  "synth": {"count": 200},
+  "augment": {},
+  "offline": {},
+  "iterations": 400,
+  "imgsz": 480,
+  "freeze": 10
+}

@@ -1,0 +1,14 @@
+{
+  "note": "Thử nghiệm 2: Lọc bỏ ảnh đêm và 260 ảnh lỗi qua synth_exclude.txt, lấy 90 ảnh synth ban ngày sạch trộn cân bằng 1:1 với 90 lượt ảnh thật (real=3).",
+  "real": 3,
+  "synth": {
+    "count": 90,
+    "night": 0,
+    "exclude": "experiments/synth_exclude.txt"
+  },
+  "augment": {},
+  "offline": {},
+  "iterations": 400,
+  "imgsz": 480,
+  "freeze": 10
+}

@@ -1,0 +1,21 @@
+{
+  "note": "Thử nghiệm 3: Giữ tập trộn sạch của exp2 và chỉ bật augmentation đơn giản lúc train (lật ngang, HSV, dịch chuyển, co giãn tỷ lệ) để giảm lệch màu và đa dạng kích thước.",
+  "real": 3,
+  "synth": {
+    "count": 90,
+    "night": 0,
+    "exclude": "experiments/synth_exclude.txt"
+  },
+  "augment": {
+    "fliplr": 0.5,
+    "hsv_h": 0.015,
+    "hsv_s": 0.45,
+    "hsv_v": 0.3,
+    "translate": 0.1,
+    "scale": 0.4
+  },
+  "offline": {},
+  "iterations": 400,
+  "imgsz": 480,
+  "freeze": 10
+}
